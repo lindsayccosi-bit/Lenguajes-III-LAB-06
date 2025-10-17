@@ -1,0 +1,411 @@
+PARTE CONTROLADOR ----------------------------------------
+package controlador;
+
+import modelo.*;
+import vista.VistaCombate;
+import java.util.List;
+public class ControladorCombate {
+    private ModeloCombate modelo;
+    private VistaCombate vista;
+
+    public ControladorCombate(ModeloCombate modelo, VistaCombate vista) {
+        this.modelo = modelo;
+        this.vista = vista;
+    }
+
+    public void iniciarCombate(Jugador jugador, Enemigo enemigo) {
+        vista.mostrarMensaje("Preparando el combate...");
+        
+        // Se recibe los mensajes que devuelve el modelo
+        List<String> mensajes = modelo.iniciarCombate(jugador, enemigo);
+        
+        // Se muestran a través de la vista
+        for (String mensaje : mensajes) {
+            vista.mostrarMensaje(mensaje);
+        }
+     }
+    
+}
+
+************
+package controlador;
+
+import modelo.*;
+
+public class ControladorInventario {
+    private ModeloInventario modelo;
+    private vista.VistaInventario vista;
+
+    public ControladorInventario(ModeloInventario modelo, vista.VistaInventario vista) {
+        this.modelo = modelo;
+        this.vista = vista;
+    }
+
+    public void agregarItem(Item item) {
+        modelo.agregarItem(item);
+        vista.mostrarMensaje("Item agregado: " + item.getNombre());
+    }
+
+    public void eliminarItem(Item item) {
+        modelo.eliminarItem(item);
+        vista.mostrarMensaje("Item eliminado: " + item.getNombre());
+    }
+
+    public void mostrarInventario() {
+        vista.mostrarInventario(modelo.mostrarInventario());
+    }
+
+    public void usarItem(String nombre, Jugador jugador) {
+        modelo.usarItem(nombre, jugador);
+        vista.mostrarInventario(modelo.mostrarInventario());
+    }
+}
+************
+
+
+PARTE MODELO --------------------------------------------
+package modelo;
+
+public class Enemigo {
+    private String nombre;
+    private int salud;
+    private int nivel;
+    private String tipo;
+
+    public Enemigo(String nombre, int salud, int nivel, String tipo) {
+        this.nombre = nombre;
+        this.salud = salud;
+        this.nivel = nivel;
+        this.tipo = tipo;
+    }
+
+    public String getNombre() {
+        return nombre;
+    }
+
+    public int getSalud() {
+        return salud;
+    }
+
+    public boolean estaVivo() {
+        return salud > 0;
+    }
+
+    public String recibirDano(int dano) {
+        salud -= dano;
+        if (salud < 0) salud = 0;
+        return nombre + " recibe " + dano + " de daño. Salud: " + salud;
+    }
+
+    public String atacar(Jugador jugador) {
+        int dano = 5 + nivel * 2;
+        jugador.recibirDano(dano);
+        return nombre + " ataca a " + jugador.getNombre() + " causando " + dano + " de daño.";
+    }
+}
+************
+package modelo;
+
+public class Item {
+    private String nombre;
+    private int cantidad;
+    private String tipo; // Ejemplo: "Arma", "Poción"
+    private String descripcion;
+
+    public Item(String nombre, int cantidad, String tipo, String descripcion) {
+        this.nombre = nombre;
+        this.cantidad = cantidad;
+        this.tipo = tipo;
+        this.descripcion = descripcion;
+    }
+
+    public String getNombre() {
+        return nombre;
+    }
+
+    public int getCantidad() {
+        return cantidad;
+    }
+
+    public String getTipo() {
+        return tipo;
+    }
+
+    public String getDescripcion() {
+        return descripcion;
+    }
+
+    public void setCantidad(int cantidad) {
+        this.cantidad = cantidad;
+    }
+
+    
+     // Aplica el efecto del ítem sobre el jugador.
+     // Devuelve un mensaje con el resultado de la acción.
+    
+    public String usarItem(Jugador jugador) {
+        String mensaje = "";
+
+        switch (tipo.toLowerCase()) {
+            case "poción":
+                jugador.recibirCura(20);
+                cantidad--;
+                mensaje = jugador.getNombre() + " usa una poción y recupera 20 puntos de salud.";
+                break;
+
+            case "arma":
+                mensaje = jugador.getNombre() + " equipa el arma: " + nombre + ".";
+                break;
+
+            default:
+                mensaje = "Este ítem no se puede usar directamente.";
+                break;
+        }
+
+        return mensaje;
+    }
+
+    @Override
+    public String toString() {
+        return nombre + " x" + cantidad + " [" + tipo + "]";
+    }
+}
+
+
+************
+package modelo;
+
+public class Jugador {
+    private String nombre;
+    private int salud;
+    private int nivel;
+    private ModeloInventario inventario;
+    private Item armaEquipada;
+
+    public Jugador(String nombre) {
+        this.nombre = nombre;
+        this.salud = 100;
+        this.nivel = 1;
+        this.inventario = new ModeloInventario();
+    }
+
+    public String getNombre() {
+        return nombre;
+    }
+
+    public int getSalud() {
+        return salud;
+    }
+
+    public int getNivel() {
+        return nivel;
+    }
+
+    public ModeloInventario getInventario() {
+        return inventario;
+    }
+
+    public boolean estaVivo() {
+        return salud > 0;
+    }
+
+    public void recibirCura(int cantidad) {
+        salud += cantidad;
+        if (salud > 100) salud = 100;
+    }
+
+    public String recibirDano(int dano) {
+        salud -= dano;
+        if (salud < 0) salud = 0;
+        return nombre + " recibe " + dano + " de daño. Salud: " + salud;
+    }
+
+    public String atacar(Enemigo enemigo) {
+        int danoBase = 10;
+        if (armaEquipada != null && armaEquipada.getTipo().equalsIgnoreCase("arma")) {
+            danoBase += 10;
+        }
+        enemigo.recibirDano(danoBase);
+        return nombre + " ataca a " + enemigo.getNombre() + " causando " + danoBase + " de daño.";
+    }
+
+    public String equiparArma(Item arma) {
+        if (arma != null && arma.getTipo().equalsIgnoreCase("arma")) {
+            armaEquipada = arma;
+            return nombre + " ha equipado el arma " + arma.getNombre() + ".";
+        } else {
+            return "El ítem no es un arma válida.";
+        }
+    }
+}
+
+************
+package modelo;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Random;
+public class ModeloCombate {
+
+    
+     // Ejecuta el combate entre jugador y enemigo.
+     // Devuelve una lista con los mensajes de cada acción.
+     
+    public List<String> iniciarCombate(Jugador jugador, Enemigo enemigo) {
+        List<String> mensajes = new ArrayList<>();
+        Random random = new Random();
+
+        mensajes.add("¡Comienza el combate entre " + jugador.getNombre() + " y " + enemigo.getNombre() + "!");
+
+        while (jugador.estaVivo() && enemigo.estaVivo()) {
+
+            // Turno del jugador
+            mensajes.add(jugador.atacar(enemigo)); // <-- aquí ya se aplica el daño
+
+            if (!enemigo.estaVivo()) {
+                mensajes.add(enemigo.getNombre() + " ha sido derrotado.");
+                break;
+            }
+
+            // Turno del enemigo
+            if (random.nextBoolean()) {
+                mensajes.add(enemigo.atacar(jugador));
+            } else {
+                mensajes.add(enemigo.getNombre() + " observa al jugador sin atacar.");
+            }
+
+            if (!jugador.estaVivo()) {
+                mensajes.add(jugador.getNombre() + " ha sido derrotado.");
+            }
+        }
+
+        return mensajes;
+    }
+}
+
+************
+package modelo;
+
+import java.util.ArrayList;
+import java.util.List;
+
+public class ModeloInventario {
+    private List<Item> items;
+
+    public ModeloInventario() {
+        items = new ArrayList<>();
+    }
+
+    public void agregarItem(Item item) {
+        items.add(item);
+    }
+
+    public void eliminarItem(Item item) {
+        items.remove(item);
+    }
+
+    public List<Item> obtenerItems() {
+        return items;
+    }
+
+    public Item buscarItem(String nombre) {
+        for (Item item : items) {
+            if (item.getNombre().equalsIgnoreCase(nombre)) {
+                return item;
+            }
+        }
+        return null;
+    }
+
+    
+     // Permite al jugador usar un ítem.
+     // Devuelve el mensaje resultante del uso.
+     
+    public String usarItem(String nombre, Jugador jugador) {
+        Item item = buscarItem(nombre);
+        if (item == null) {
+            return "El ítem '" + nombre + "' no se encuentra en el inventario.";
+        }
+
+        String resultado = item.usarItem(jugador);
+        if (item.getCantidad() <= 0) {
+            eliminarItem(item);
+        }
+        return resultado;
+    }
+
+    public String mostrarInventario() {
+        if (items.isEmpty()) return "El inventario está vacío.";
+        StringBuilder sb = new StringBuilder("=== Inventario ===\n");
+        for (Item item : items) {
+            sb.append("- ").append(item.toString()).append("\n");
+        }
+        return sb.toString();
+    }
+}
+
+
+************
+
+
+PARTE VISTA ---------------------------------------------
+************
+package vista;
+
+public class VistaCombate {
+    public void mostrarMensaje(String mensaje) {
+        System.out.println("[COMBATE] " + mensaje);
+    }
+}
+
+************
+package vista;
+
+public class VistaInventario {
+
+    public void mostrarInventario(String textoInventario) {
+        System.out.println(textoInventario);
+    }
+
+    public void mostrarMensaje(String mensaje) {
+        System.out.println(mensaje);
+    }
+}
+
+
+MAIN ----------------------------------------------------
+package main;
+import controlador.*;
+import modelo.*;
+import vista.*;
+
+public class Main {
+    public static void main(String[] args) {
+        // Crear jugador y enemigos
+        Jugador jugador = new Jugador("Héroe");
+        Enemigo enemigo = new Enemigo("Goblin", 60, 1, "Bestia");
+
+        // Crear ítems e inventario
+        Item espada = new Item("Espada de hierro", 1, "Arma", "Aumenta el daño base.");
+        Item pocion = new Item("Poción de vida", 2, "Poción", "Recupera 20 de salud.");
+
+        ModeloInventario modeloInv = jugador.getInventario();
+        VistaInventario vistaInv = new VistaInventario();
+        ControladorInventario ctrlInv = new ControladorInventario(modeloInv, vistaInv);
+
+        ctrlInv.agregarItem(espada);
+        ctrlInv.agregarItem(pocion);
+        ctrlInv.mostrarInventario();
+
+        jugador.equiparArma(espada);
+
+        // Iniciar combate
+        ModeloCombate modeloCombate = new ModeloCombate();
+        VistaCombate vistaCombate = new VistaCombate();
+        ControladorCombate ctrlCombate = new ControladorCombate(modeloCombate, vistaCombate);
+
+        ctrlCombate.iniciarCombate(jugador, enemigo);
+    }
+}
+
+
+************
