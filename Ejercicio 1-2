@@ -1,0 +1,505 @@
+CARPETA MODELO --------------------------------------------
+
+package modelo;
+import java.util.ArrayList;
+import java.util.List;
+public class Carrito {
+	private List<ItemCarrito> items = new ArrayList<>();
+
+    public void agregarProducto(Producto p, int cantidad) {
+        items.add(new ItemCarrito(p, cantidad));
+    }
+
+    public void eliminarProducto(int id) {
+        items.removeIf(item -> item.getProducto().getId() == id);
+    }
+
+   
+    public double calcularTotal() {
+    	double total = 0;
+        for (ItemCarrito item : items) {
+            total += item.getSubtotal();
+        }
+        return total;
+    }
+
+    public List<ItemCarrito> getItems() {
+        return items;
+    }
+
+    public void vaciar() {
+        items.clear();
+    }
+}
+
+
+**************
+package modelo;
+
+public class ItemCarrito {
+	private Producto producto;
+    private int cantidad;
+
+    public ItemCarrito(Producto producto, int cantidad) {
+        this.producto = producto;
+        this.cantidad = cantidad;
+    }
+
+    public Producto getProducto() { 
+    	return producto; 
+    }
+    public int getCantidad() { 
+    	return cantidad; 
+    }
+    public double getSubtotal() { 
+    	return producto.getPrecio() * cantidad; 
+    }
+
+    @Override
+    public String toString() {
+        return producto.getNombre() + " x" + cantidad + " = S/ " + getSubtotal();
+    }
+}
+
+
+**************
+
+package modelo;
+
+public class Producto {
+	private int id;
+	private String nombre;
+	private double precio;
+	
+	public Producto(int id, String nombre, double precio) {
+		this.id = id;
+		this.nombre = nombre;
+		this.precio = precio;
+	}
+	
+	public int getId() { 
+		return id; 
+	}
+    public String getNombre() { 
+    	return nombre; 
+    }
+    public double getPrecio() { 
+    	return precio;
+    }
+
+    @Override
+    public String toString() {
+        return id + " - " + nombre + " - S/ " + precio;
+    }
+
+}
+
+
+**************
+package modelo;
+
+public class Reseña {
+	private Usuario usuario;
+    private Producto producto;
+    private String comentario;
+    private int calificacion; // 1 a 5
+
+    public Reseña(Usuario usuario, Producto producto, String comentario, int calificacion) {
+    	if (calificacion < 1 || calificacion > 5) {
+            throw new IllegalArgumentException("La calificación debe estar entre 1 y 5");
+        }
+        this.usuario = usuario;
+        this.producto = producto;
+        this.comentario = comentario;
+        this.calificacion = calificacion;
+    }
+
+    public Producto getProducto() { return producto; }
+
+    @Override
+    public String toString() {
+        return producto.getNombre() + " | ⭐ " + calificacion + "/5 | " + usuario.getUsername() + ": " + comentario;
+    }
+}
+
+**************
+package modelo;
+
+public class Usuario {
+	private String username;
+    private String password;
+
+    public Usuario(String username, String password) {
+        this.username = username;
+        this.password = password;
+    }
+
+    public String getUsername() { 
+    	return username; 
+    	}
+    public String getPassword() { 
+    	return password; 
+    }
+
+    public boolean validar(String user, String pass) {
+        return this.username.equals(user) && this.password.equals(pass);
+    }
+
+    @Override
+    public String toString() {
+        return "Usuario: " + username;
+    }
+}
+
+
+
+
+CARPETA CONTROLADOR ---------------------------------------
+
+package controlador;
+
+import java.util.*;
+import modelo.*;
+import vista.VistaConsola;
+
+public class Controlador {
+    private List<Producto> productos;
+    private Carrito carrito;
+    private VistaConsola vista;
+    private List<List<ItemCarrito>> historialCompras;
+    private Usuario usuario;
+
+    public Controlador() {
+        productos = new ArrayList<>();
+        carrito = new Carrito();
+        vista = new VistaConsola();
+        historialCompras = new ArrayList<>();
+
+        // Productos de ejemplo
+        productos.add(new Producto(1, "Lightstick", 280));
+        productos.add(new Producto(2, "Album", 120));
+        productos.add(new Producto(3, "Vinyl", 180));
+    }
+    
+    
+
+    public void iniciar() {
+    	// Para que el usuario pueda hacer login
+    	ControladorLogin login = new ControladorLogin();
+        usuario = login.iniciarSistemaLogin();
+
+        if (usuario != null) {
+            // Permitir uso del carrito
+            System.out.println("Inicio de sesión exitoso. ¡Bienvenido, " + usuario.getUsername() + "!");
+
+        } else {
+            System.out.println("No se inició sesión. Programa terminado.");
+        }
+    	
+    
+        int opcion;
+        do {
+            opcion = vista.mostrarMenu();
+            switch (opcion) {
+                case 1 -> listarProductos();
+                case 2 -> agregarAlCarrito();
+                case 3 -> verCarrito();
+                case 4 -> eliminarDelCarrito();
+                case 5 -> aplicarDescuento();
+                case 6 -> calcularEnvio();
+                case 7 -> realizarCompra();
+                case 8 -> verHistorial();
+                case 9 -> vista.mostrarMensaje("¡Gracias por su compra!");
+                default -> vista.mostrarMensaje("Opción inválida.");
+            }
+        } while (opcion != 9);
+    }
+
+    private void listarProductos() {
+        vista.mostrarMensaje("\n--- LISTA DE PRODUCTOS ---");
+        productos.forEach(vista::mostrarProducto);
+    }
+
+    private void agregarAlCarrito() {  // usuario elije un producto por su ID y se agrega al carrito indicando la cantidad.
+        listarProductos();
+        int id = vista.pedirIdProducto();
+        int cant = vista.pedirCantidad();
+        productos.stream() // La lista productos se convierte en un flujo (stream) que permite filtrar, buscar o transformar los elem.
+            .filter(p -> p.getId() == id)  // filtro: busca en la lista de productos el que tenga el mismo ID que el usuario ingresó.
+            .findFirst()  // Devuelve el primer producto que cumpla esa condición caso contrario dvuelve “contenedor vacío”
+            .ifPresentOrElse(
+                p -> carrito.agregarProducto(p, cant), //ifPresent --> lo agrega al carrito con la cantidad que el usuario indicó.
+                () -> vista.mostrarMensaje("Producto no encontrado") // OrElse --> muestra el mensaje
+            );
+    }
+
+    private void verCarrito() {
+        vista.mostrarMensaje("\n--- CARRITO ---");
+        carrito.getItems().forEach(vista::mostrarItem);
+        vista.mostrarMensaje("Total: S/ " + carrito.calcularTotal());
+    }
+
+    private void eliminarDelCarrito() {
+        int id = vista.pedirIdProducto();
+        carrito.eliminarProducto(id);
+        vista.mostrarMensaje("Producto eliminado.");
+    }
+
+    private void aplicarDescuento() {
+        double total = carrito.calcularTotal();
+        if (total > 500) {
+            total *= 0.9; // 10% descuento
+            vista.mostrarMensaje("Se aplicó un descuento del 10%. Nuevo total: S/ " + total);
+        } else {
+            vista.mostrarMensaje("No aplica descuento (mínimo S/ 500).");
+        }
+    }
+
+    private void calcularEnvio() {
+        double total = carrito.calcularTotal();
+        double envio = total > 300 ? 0 : 20;
+        vista.mostrarMensaje("Costo de envío: S/ " + envio);
+    }
+
+    private void realizarCompra() {
+        historialCompras.add(new ArrayList<>(carrito.getItems()));
+        carrito.vaciar();
+        vista.mostrarMensaje("Compra realizada con éxito.");
+        
+        ControladorReseña cr = new ControladorReseña();
+
+        // luego de realizarCompra()
+        System.out.println("\n¿Desea dejar una reseña? (1=Sí / 2=No)");
+        int resp = new Scanner(System.in).nextInt();
+        if (resp == 1) {
+            // Ejemplo: reseña sobre el primer producto comprado
+            cr.agregarReseña(usuario, productos.get(0));
+        }
+    }
+    
+
+    private void verHistorial() {
+        vista.mostrarMensaje("\n--- HISTORIAL DE COMPRAS ---");
+        if (historialCompras.isEmpty()) {
+            vista.mostrarMensaje("No hay compras registradas.");
+        } else {
+            for (int i = 0; i < historialCompras.size(); i++) {
+                vista.mostrarMensaje("Compra #" + (i + 1));
+                historialCompras.get(i).forEach(vista::mostrarItem);
+            }
+        }
+    }
+
+}
+
+
+**************
+package controlador;
+import java.util.*;
+import modelo.Usuario;
+import vista.VistaLogin;
+
+public class ControladorLogin {
+	private List<Usuario> usuarios;
+    private VistaLogin vista;
+    private Usuario usuarioActual;
+
+    public ControladorLogin() {
+        usuarios = new ArrayList<>();
+        vista = new VistaLogin();
+    }
+
+    public Usuario iniciarSistemaLogin() {
+        int opcion;
+        do {
+            opcion = vista.mostrarMenuLogin();
+            switch (opcion) {
+                case 1 -> registrarUsuario();
+                case 2 -> {
+                    if (iniciarSesion()) return usuarioActual;
+                }
+                case 3 -> vista.mostrarMensaje("Saliendo...");
+                default -> vista.mostrarMensaje("Opción inválida.");
+            }
+        } while (opcion != 3);
+        return null;
+    }
+
+    private void registrarUsuario() {
+        String user = vista.pedirUsuario();
+        String pass = vista.pedirContraseña();
+        usuarios.add(new Usuario(user, pass));
+        vista.mostrarMensaje("Registro exitoso.");
+    }
+
+    private boolean iniciarSesion() {
+        String user = vista.pedirUsuario();
+        String pass = vista.pedirContraseña();
+        for (Usuario u : usuarios) {
+            if (u.validar(user, pass)) {
+                usuarioActual = u;
+                return true;
+            }
+        }
+        vista.mostrarMensaje("Credenciales incorrectas.");
+        return false;
+    }
+
+}
+
+**************
+package controlador;
+
+import modelo.*;
+import vista.VistaReseña;
+import java.util.*;
+
+public class ControladorReseña {
+    private List<Reseña> reseñas;
+    private VistaReseña vista;
+
+    public ControladorReseña() {
+        reseñas = new ArrayList<>();
+        vista = new VistaReseña();
+    }
+
+    public void agregarReseña(Usuario u, Producto p) {
+        vista.mostrarProducto(p);
+        int calif = vista.pedirCalificacion();
+        String comentario = vista.pedirComentario();
+        reseñas.add(new Reseña(u, p, comentario, calif));
+        vista.mostrarReseña("¡Reseña agregada con éxito!");
+    }
+
+    public void verReseñas() {
+        System.out.println("\n--- RESEÑAS DE PRODUCTOS ---");
+        if (reseñas.isEmpty()) System.out.println("Aún no hay reseñas.");
+        else reseñas.forEach(r -> System.out.println(r));
+    }
+}
+
+
+
+
+CARPETA VISTA ---------------------------------------------
+package vista;
+import java.util.Scanner;
+import modelo.Producto;
+import modelo.ItemCarrito;
+
+public class VistaConsola {
+    private Scanner sc = new Scanner(System.in);
+    public int mostrarMenu() {
+        System.out.println("\n--- MENÚ PRINCIPAL ---");
+        System.out.println("1. Listar productos");
+        System.out.println("2. Agregar producto al carrito");
+        System.out.println("3. Ver carrito");
+        System.out.println("4. Eliminar producto del carrito");
+        System.out.println("5. Aplicar descuento");
+        System.out.println("6. Calcular envío");
+        System.out.println("7. Realizar compra");
+        System.out.println("8. Ver historial");
+        System.out.println("9. Salir");
+        System.out.print("Opción: ");
+        return sc.nextInt();
+    }
+
+    public int pedirIdProducto() {
+        System.out.print("Ingrese ID del producto: ");
+        return sc.nextInt();
+    }
+
+    public int pedirCantidad() {
+        System.out.print("Cantidad: ");
+        return sc.nextInt();
+    }
+
+    public void mostrarMensaje(String mensaje) {
+        System.out.println(mensaje);
+    }
+
+    public void mostrarProducto(Producto p) {
+        System.out.println(p);
+    }
+
+    public void mostrarItem(ItemCarrito item) {
+        System.out.println(item);
+    }
+}
+
+**************
+package vista;
+import java.util.Scanner;
+
+public class VistaLogin {
+	private Scanner sc = new Scanner(System.in);
+
+    public int mostrarMenuLogin() {
+        System.out.println("\n--- AUTENTICACIÓN ---");
+        System.out.println("1. Registrarse");
+        System.out.println("2. Iniciar sesión");
+        System.out.println("3. Salir");
+        System.out.print("Opción: ");
+        return sc.nextInt();
+    }
+
+    public String pedirUsuario() {
+        System.out.print("Usuario: ");
+        return sc.next();
+    }
+
+    public String pedirContraseña() {
+        System.out.print("Contraseña: ");
+        return sc.next();
+    }
+
+    public void mostrarMensaje(String msg) {
+        System.out.println(msg);
+    }
+
+}
+
+**************
+package vista;
+
+import java.util.Scanner;
+import modelo.Producto;
+
+public class VistaReseña {
+	private Scanner sc = new Scanner(System.in);
+
+    public int pedirCalificacion() {
+        System.out.print("Calificación (1-5): ");
+        return sc.nextInt();
+    }
+
+    public String pedirComentario() {
+        System.out.print("Escribe tu reseña: ");
+        sc.nextLine(); // limpiar buffer
+        return sc.nextLine();
+    }
+
+    public void mostrarReseña(String texto) {
+        System.out.println(texto);
+    }
+
+    public void mostrarProducto(Producto p) {
+        System.out.println(p);
+    }
+}
+
+
+CARPETA PRINCIPAL ---------------------------------------------
+
+package principal;
+
+import controlador.Controlador;
+
+public class Main {
+    public static void main(String[] args) {
+        Controlador c = new Controlador();
+        c.iniciar();
+    }
+}
+
+**************
